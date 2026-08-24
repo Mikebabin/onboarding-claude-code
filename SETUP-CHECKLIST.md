@@ -280,6 +280,7 @@ Must be ≥ 11.10.0. Older npm ignores the setting **silently** — no warning, 
 **Committed to the project repo — you get these automatically by cloning:**
 - `.claude/settings.json` — wires the hooks to Claude's actions + sets plan-mode permissions
 - `.claude/hooks/*.sh` — the three guard scripts
+- `CLAUDE.md` — house rules Claude reads at the start of every session, including the guard rules themselves, so it takes the sanctioned path instead of finding it by getting blocked
 - `.npmrc` — npm hardening: `ignore-scripts=true` (packages can't run code at install time), `save-exact=true` (no floating versions), `min-release-age=3` (no packages published in the last 3 days — poisoned releases are usually caught within days)
 
 **You install once on your machine — not in any repo:**
@@ -290,6 +291,7 @@ Must be ≥ 11.10.0. Older npm ignores the setting **silently** — no warning, 
 **The division of labor:**
 - The **hooks** stop dangerous *actions* (risky installs, credential reads, hidden Unicode)
 - The **.npmrc** stops dangerous *packages* (install-time scripts, brand-new releases)
+- **CLAUDE.md** tells Claude the rules in advance, so most guards never have to fire
 - **Plan mode** keeps *you* in the loop on everything else
 
 Everything is intentionally strict while you learn. As you get comfortable, specific things get relaxed deliberately — one at a time, with a reason, by asking. Never by working around a guard.

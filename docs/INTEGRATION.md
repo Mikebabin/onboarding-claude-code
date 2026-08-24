@@ -12,6 +12,8 @@ This document walks you through adding the three safety hooks and project settin
 - `.claude/hooks/unicode-scan.sh` — detects hidden Unicode tricks at session start
 - `.claude/settings.json` — hook wiring + learning-mode permission config
 - `.npmrc` — npm security settings (exact versions, no build scripts, minimum age)
+- `CLAUDE.md` — tells Claude the guard rules up front, so it doesn't learn them by
+  tripping them (every blocked call is a wasted round-trip)
 
 **Collaborator installs once:**
 - Claude Desktop
@@ -90,18 +92,41 @@ min-release-age=3
 
 ---
 
-## Step 5: Commit and Push
+## Step 5: Copy the CLAUDE.md Template
+
+```bash
+cp CLAUDE.md.template <project>/CLAUDE.md
+```
+
+Then edit the "Project specifics" section at the bottom — build/test/lint commands
+and anything Claude can't infer from the code in a few seconds. Leave the guard
+section alone; it's what keeps Claude from discovering the rules the expensive way.
+
+**If the project already has a `CLAUDE.md`,** paste the "Safety guards" section into
+it rather than overwriting.
+
+Why this matters: a hook block costs a full round-trip — the tool call, the hook's
+stderr, and Claude re-planning — and it usually takes two or three tries before it
+finds the sanctioned path. Stating the rules costs a few hundred tokens once per
+session and skips all of that.
+
+Keep it short for the same reason. `CLAUDE.md` loads into *every* session, so
+anything in it is paid for on every turn.
+
+---
+
+## Step 6: Commit and Push
 
 ```bash
 git add .claude/
-git add .npmrc
+git add .npmrc CLAUDE.md
 git commit -m "chore: add safety hooks and learning-mode Claude Code config"
 git push origin main
 ```
 
 ---
 
-## Step 6: Verify the Collaborator Can Use It
+## Step 7: Verify the Collaborator Can Use It
 
 Have them run the onboarding checklist from `SETUP-CHECKLIST.md` (in the onboarding repo). The key verification steps are:
 
@@ -132,7 +157,9 @@ This means the collaborator has a `.claude/settings.json` in `~/.claude/` (their
 
 ### "The hooks aren't running at all"
 
-Most likely: `jq` isn't installed or isn't at `/opt/homebrew/bin/jq`. Have them run:
+First check they're registered — `/hooks` should list four `Project` entries. If they are registered but nothing fires, it's usually the JSON parser.
+
+The scripts don't hardcode a path to `jq`; they prepend `/opt/homebrew/bin` and `/usr/local/bin` to `PATH` (Dock-launched apps inherit launchd's PATH, which has neither) and then look for `jq`, falling back to `node`, and finally to scanning the raw payload. So a `jq` in a third location — MacPorts' `/opt/local/bin`, say — doesn't break them, it just degrades to the coarser path. Simplest fix:
 
 ```bash
 brew install jq
@@ -140,31 +167,71 @@ which jq
 # Should print /opt/homebrew/bin/jq
 ```
 
-If it's somewhere else (e.g., `/usr/local/bin/jq` from MacPorts), the hooks will fail. The scripts hardcode the path for the launchd PATH issue. You can either:
-- Have them reinstall via Homebrew: `brew install jq` (overwrites)
-- Edit the three scripts to use `$(command -v jq)` if you want flexibility (but this reverts to the PATH problem on GUI launch)
+Then have them fully quit Claude Desktop (⌘Q) and relaunch — a new session isn't enough to pick up a PATH change.
+
+`perl` is the other dependency, used for pattern matching. It ships with macOS at `/usr/bin/perl`; there's nothing to install and nothing to configure.
 
 ---
 
 ## What Each Hook Does (For Your Reference)
 
-**npm-guard.sh:**
-- Blocks `npm install --build-from-source` (compiles arbitrary code)
-- Blocks `--unsafe-perm` (privilege escalation)
-- Blocks global installs `-g`
-- Blocks `npm audit fix` (can silently break things)
-- Blocks `npm cache clean` and `npm config set` (affects other projects)
+This list is the contract — if you change a script, change this too.
 
-**secret-scan.sh:**
-- Blocks Read/Edit/Write of `.env*` files
-- Blocks `.aws/`, `.ssh/`, `.kube/`, credentials files, secret files, token files
-- Blocks `.gpg` keys
-- Warns rather than crashes if jq is missing (still blocks with a reason)
+**npm-guard.sh** (PreToolUse, `Bash`) blocks:
+- Global installs — `npm i -g`, `pnpm add -g`, `yarn global add`
+- Blanket updates — `npm update`/`up`, `pnpm update`, `yarn upgrade`
+- `npm audit fix` (a blanket update in disguise — it auto-bumps versions)
+- Alternate registries — `--registry=`, `npm config set registry`
+- Inline `_authToken` in a command line
+- Re-enabling install scripts — `--ignore-scripts=false`, `--foreground-scripts`, `--unsafe-perm`
+- Pipe-to-shell downloads — `curl`/`wget` piped into `sh`/`bash`/`node`
 
-**unicode-scan.sh:**
-- Scans the repo at session start for zero-width characters, Private Use Area Unicode, bi-directional overrides
-- Reports findings to Claude as a warning, not a hard block
-- Detects supply-chain attacks that use hidden Unicode to inject code
+It does **not** block `npm install <pkg>`, `npm ci`, `npm run`, `npx`, or `npm audit`.
+
+**secret-scan.sh** (PreToolUse, on `Bash` *and* `Read|Edit|Write`) blocks:
+- File paths that name credentials: `.env*`, `.npmrc`, `.netrc`, `.pgpass`,
+  `.git-credentials`, `id_rsa`/`id_ed25519`, `credentials[.json]`, `*-token`,
+  and `.pem`/`.p12`/`.pfx`/`.jks`/`.keystore`/`.asc`/`.gpg`
+- Anything under `~/.ssh/`, `~/.aws/`, `~/.kube/`, `~/.gnupg/`, `~/.gcloud/`, `~/.docker/`
+- Commands that read those paths **with any tool** — `sed`, `rg`, `grep`, `python`,
+  and `node` are matched the same as `cat`, so rephrasing isn't a way around it
+- Token literals in a command line (GitHub, npm, AWS, `sk-`-style API keys)
+
+It deliberately allows `.env.example` and `*.template`/`*.sample`/`*.dist`, source
+files that merely *contain* the word (`src/auth/credentials.ts`), and searching for
+the string `.env` in docs.
+
+**unicode-scan.sh** (SessionStart):
+- Scans up to 100 non-hidden files for zero-width characters, Private Use Area
+  code points, and bi-directional overrides
+- Reports to Claude as a warning — never blocks
+- Catches supply-chain tricks where code reads differently to a human and a compiler
+
+### Testing a hook after you edit it
+
+```bash
+./tests/hook-tests.sh                                 # the copies in this repo
+HOOKS=~/.claude/hooks ./tests/hook-tests.sh           # your installed copies
+HOOKS=<project>/.claude/hooks ./tests/hook-tests.sh   # a project's copies
+```
+
+Exit 0 means all cases pass. The suite covers both directions, and the direction
+that's easy to forget is the second one: every "must ALLOW" case is something a
+guard blocked by mistake at some point. A false block costs a wasted round-trip and
+teaches Claude to rephrase its way past the rule, so loosening a pattern needs the
+same care as tightening one.
+
+### A note on matching
+
+`npm-guard` and `secret-scan` match against a *sanitized* view of the command:
+heredoc bodies are dropped, and quoted arguments to search tools (`grep`, `rg`,
+`git`, `echo`) are ignored. Writing documentation that describes a global install,
+or grepping for one, is not running one — and a guard that can't tell the
+difference just teaches Claude to rephrase past it. Commands that hand text to an
+interpreter (`bash -c`, `eval`) skip the sanitizing and are matched raw.
+
+The matching runs in `perl`, which ships with macOS at `/usr/bin/perl` — nothing to
+install. See the note at the top of `unicode-scan.sh` for why not bash.
 
 ---
 
@@ -174,16 +241,14 @@ Once the collaborator is comfortable, if a legitimate use case hits a guard, you
 
 1. **Temporarily disable all hooks:** In `.claude/settings.json`, add `"disableAllHooks": true` at the top level. They can also do this locally in `~/.claude/settings.json`, but tell them to undo it afterward.
 
-2. **Whitelist a specific npm verb:** Edit `.claude/hooks/npm-guard.sh` and add an exception case. For example, if you use Husky (which needs post-install scripts):
+2. **Whitelist a specific npm verb:** Edit `.claude/hooks/npm-guard.sh` and add an exception. For example, if you use Husky (which needs post-install scripts), add this just below the `CP=` definition, before the numbered rules:
 
    ```bash
-   # Before the "Block: arbitrary script execution" comment, add:
-   if echo "$COMMAND" | grep -qE 'npm install.*husky'; then
-     exit 0
-   fi
+   # Husky needs its post-install script to register git hooks.
+   printf '%s' "$SCAN" | grep -Eq 'husky' && exit 0
    ```
 
-   Then commit the change so they get it too.
+   `$SCAN` is the sanitized command; `$CMD` is the raw one. Then commit the change so they get it too — and add a line to `CLAUDE.md` saying the exception exists, otherwise Claude won't know it's allowed to use it.
 
 3. **Approve builds with `npm rebuild`:** Document in CLAUDE.md that native modules require `npm rebuild <package>` after a normal install. This is the sanctioned path and doesn't disable the guard.
 
@@ -191,7 +256,7 @@ Once the collaborator is comfortable, if a legitimate use case hits a guard, you
 
 ## Next Steps
 
-1. Do Steps 1–5 above in your repo
+1. Do Steps 1–6 above in your repo
 2. Give the collaborator `SETUP-CHECKLIST.md` (in the onboarding repo)
 3. Have them follow it start-to-finish
 4. Spot-check their first session: ask them to screenshot `/hooks` output

@@ -51,10 +51,15 @@ Claude Code runs in several places, and they all share the same configuration �
 | `hooks/` | The three safety hook scripts (reference copies — canonical versions live in each project repo) |
 | `claude-settings.json` | Template for a project's `.claude/settings.json` (hook wiring + plan-mode permissions) |
 | `npmrc.template` | Template for a project's `.npmrc` (npm install hardening) |
+| `CLAUDE.md.template` | Template for a project's `CLAUDE.md` — states the guard rules so Claude follows them instead of discovering them by getting blocked |
+| `tests/hook-tests.sh` | Test suite for the hooks — run it after editing one |
 | `docs/INTEGRATION.md` | For maintainers: how to add these hooks to a new project repo |
 
 ## For maintainers: setting up a new project
 
-See [docs/INTEGRATION.md](./docs/INTEGRATION.md). Short version: copy `hooks/` into the project's `.claude/hooks/`, copy the two templates in as `.claude/settings.json` and `.npmrc`, `chmod +x` the scripts, commit.
+See [docs/INTEGRATION.md](./docs/INTEGRATION.md). Short version: copy `hooks/` into the project's `.claude/hooks/`, copy the three templates in as `.claude/settings.json`, `.npmrc`, and `CLAUDE.md`, `chmod +x` the scripts, commit.
 
-Note: the hooks are written to run on the stock macOS shell (bash 3.2) — pattern matching happens in `perl`, which ships with macOS. Don't rewrite them with bash-4.x features; they'll silently misbehave on a default Mac.
+Two notes on the hooks:
+
+- They run on the stock macOS shell (bash 3.2), and pattern matching happens in `perl`, which ships with macOS at `/usr/bin/perl`. Don't rewrite them with bash-4.x features; they'll silently misbehave on a default Mac.
+- They match what a command **runs**, not what it **mentions**. Heredoc bodies and the quoted arguments of search tools are stripped before matching, so writing docs about a global install — or grepping for one — isn't treated as doing one. A guard that can't tell those apart burns a round-trip on every false block and teaches Claude to rephrase its way past the rule, which is worse than not having it.

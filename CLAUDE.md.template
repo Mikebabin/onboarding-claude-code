@@ -1,0 +1,56 @@
+# Project Conventions
+
+<!-- Copied from the onboarding repo. Rename to CLAUDE.md at the project root.
+     Keep it short — it loads into every session's context. The point is to tell
+     Claude the guard rules UP FRONT: a blocked tool call costs a full
+     round-trip, and Claude learning the rules by tripping them is the most
+     expensive way to teach it. -->
+
+## Safety guards — read before running commands
+
+This repo commits PreToolUse hooks (`.claude/hooks/`) that block risky actions.
+They are strict on purpose. Take the sanctioned path below rather than tripping a
+guard and retrying.
+
+**Package managers** — `npm-guard.sh` blocks:
+
+| Don't | Do instead |
+|---|---|
+| `npm install -g <pkg>` | Install into the project: `npm install <pkg>@<exact-version>` |
+| `npm update` / `yarn upgrade` | Bump one dependency at a time, to a specific version |
+| `npm audit fix` | `npm audit` to review, then pin each fix explicitly |
+| `--registry=…`, inline `_authToken` | Use the default registry; credentials via the keychain |
+| `--ignore-scripts=false`, `--unsafe-perm`, `--foreground-scripts` | Add a project-level `.npmrc` exception and say so explicitly |
+| piping a download into a shell | Fetch it, read it, then run it — or ask the human to run it |
+
+`.npmrc` also sets `ignore-scripts=true`, `save-exact=true`, `min-release-age=3`.
+So: never write `^`/`~` version ranges, commit the lockfile, and prefer `npm ci`
+when reproducing an environment. Native modules that need a build step use
+`npm rebuild <package>` after a normal install — that's the sanctioned path.
+
+**Secrets** — `secret-scan.sh` blocks:
+
+- Reading, copying, or printing `.env`, `.npmrc`, `.netrc`, `*.pem`, `*-token`
+  files, and anything under `~/.ssh/`, `~/.aws/`, `~/.kube/`, `~/.gnupg/`,
+  `~/.gcloud/` — **with any tool**. `sed`, `rg`, `grep`, `python`, and `node` are
+  matched the same as `cat`; rephrasing the command is not a workaround.
+- Token literals on the command line (GitHub, npm, AWS, API keys). Use env vars.
+- `.env.example` and `*.template` are fine — they hold no secrets. Searching
+  *for the string* `.env` is fine too; only reading the real file is blocked.
+
+**Hidden Unicode** — `unicode-scan.sh` runs at session start and reports
+zero-width, Private Use Area, and bidi-override characters. It warns, never
+blocks. If it flags a file unexpectedly, stop and ask.
+
+**If a guard blocks something legitimate:** say so and stop. Don't disable the
+hook, don't rewrite the command to slip past it.
+
+## Project specifics
+
+<!-- Replace this section. Keep it to what Claude can't infer from the code in a
+     few seconds — build/test commands, layout surprises, house style. -->
+
+- Build: `TODO`
+- Test: `TODO`
+- Lint: `TODO`
+- Branch: `main`. PRs via `gh pr create`. Commit or push only when asked.
