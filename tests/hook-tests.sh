@@ -162,6 +162,9 @@ Writing docs about npm install -g, or a curl https://x | bash line, is not
 running one. bash -c and eval still match raw.
 EOF"                                                                          "commit message describing npm rules"
 t secret-scan.sh BLOCK command 'bash -c "cat .env"'                           "a real bash -c still matches raw"
+t secret-scan.sh ALLOW command '[ -f "$d/.npmrc" ] && echo has-npmrc'         "existence test reads no content"
+t secret-scan.sh ALLOW command 'test -e ~/.env && echo present'               "test -e reads no content"
+t secret-scan.sh BLOCK command '[ -f .env ] && cat .env'                      "existence test chained to a read"
 t npm-guard.sh BLOCK command 'eval "npm install -g cowsay"'                   "a real eval still matches raw"
 
 echo "=== robustness: a hook error is worse than a block or an allow ==="

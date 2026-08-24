@@ -108,6 +108,11 @@ if [ -n "$CMD" ]; then
         $c =~ s/\x27[^\x27]*\x27//g;
       }
 
+      # An existence test reads no content, so "[ -f .env ]" is not an access.
+      # A chained "[ -f .env ] && cat .env" still matches on the second half.
+      $c =~ s/\[\[?\s+-[a-zA-Z]+\s+[^\]\s]+\s+\]\]?//g;
+      $c =~ s/\btest\s+-[a-zA-Z]+\s+\S+//g;
+
       # Conventional stand-ins hold no secrets.
       $c =~ s/\.(?:env|npmrc|netrc)\.(?:example|sample|template|dist)\b//g;
 
