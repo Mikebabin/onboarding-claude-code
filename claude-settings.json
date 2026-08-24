@@ -20,7 +20,7 @@
         ]
       },
       {
-        "matcher": "Read|Edit|Write",
+        "matcher": "Read|Edit|Write|Grep|Glob",
         "hooks": [
           {
             "type": "command",

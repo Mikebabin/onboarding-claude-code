@@ -2,6 +2,8 @@
 
 This document walks you through adding the three safety hooks and project settings to your repository so the new collaborator gets them automatically on clone.
 
+**This covers one repo.** Project-scope hooks guard the repo they're committed in and nothing else — not the collaborator's other projects, not a scratch folder, not their home directory. For blanket coverage they also run `./install-user-scope.sh`, which is Step 5 of `SETUP-CHECKLIST.md`. Do both: project scope guarantees the shared repo is guarded for everyone who clones it and versions the hooks with the code; user scope covers everywhere else. Don't treat either as a substitute for the other.
+
 ---
 
 ## What You're Adding
@@ -18,6 +20,7 @@ This document walks you through adding the three safety hooks and project settin
 **Collaborator installs once:**
 - Claude Desktop
 - Superpowers plugin (via `/plugin` commands)
+- The hooks at user scope, via `./install-user-scope.sh` -- covers their sessions outside this repo
 
 ---
 
@@ -132,10 +135,10 @@ Have them run the onboarding checklist from `SETUP-CHECKLIST.md` (in the onboard
 
 1. Clone the repo
 2. Launch Claude Desktop, open the folder
-3. Type `/hooks` — should show four `Project` registrations (npm-guard on Bash, secret-scan on both Bash and Read|Edit|Write, unicode-scan on SessionStart)
+3. Type `/hooks` — should show four `Project` registrations (npm-guard on Bash, secret-scan on both Bash and Read|Edit|Write|Grep|Glob, unicode-scan on SessionStart)
 4. Deliberately trigger each hook to confirm it blocks
 
-If all registrations show as `Project` and the guards block as expected, they're ready to work.
+They should see the four `Project` registrations from this repo plus four `User` ones from the checklist's Step 5 install. Both firing is correct. If the `Project` ones are missing, the clone didn't bring them -- check that `.claude/` was committed.
 
 ---
 
@@ -151,13 +154,17 @@ git update-index --chmod=+x .claude/hooks/*.sh
 git commit -m "fix: set executable bit on hook scripts"
 ```
 
-### "The hooks show as User, not Project"
+### "The hooks show as User as well as Project"
 
-This means the collaborator has a `.claude/settings.json` in `~/.claude/` (their home directory) that's taking precedence. The project one is still there and works, but it's being masked. Have them clear their user-scope settings or use the workspace-trusted feature if available.
+Correct, and intended — `User` is the user-scope install from Step 5 of the checklist, which covers their work outside this repo. The two scopes stack: both fire, and either can block. Don't have them clear the user-scope settings to "clean up" the list; that's the copy protecting everything that isn't this repo.
+
+### "The hooks show as User only"
+
+The project copy isn't being found. Check `.claude/hooks/` actually exists in the clone and that `.claude/settings.json` was committed. They're still guarded meanwhile, so this is a fix-at-leisure problem, not a stop-work one.
 
 ### "The hooks aren't running at all"
 
-First check they're registered — `/hooks` should list four `Project` entries. If they are registered but nothing fires, it's usually the JSON parser.
+First check they're registered — `/hooks` should list four `Project` entries, plus four `User` ones if they've done the checklist's Step 5. If they are registered but nothing fires, it's usually the JSON parser.
 
 The scripts don't hardcode a path to `jq`; they prepend `/opt/homebrew/bin` and `/usr/local/bin` to `PATH` (Dock-launched apps inherit launchd's PATH, which has neither) and then look for `jq`, falling back to `node`, and finally to scanning the raw payload. So a `jq` in a third location — MacPorts' `/opt/local/bin`, say — doesn't break them, it just degrades to the coarser path. Simplest fix:
 
@@ -188,7 +195,7 @@ This list is the contract — if you change a script, change this too.
 
 It does **not** block `npm install <pkg>`, `npm ci`, `npm run`, `npx`, or `npm audit`.
 
-**secret-scan.sh** (PreToolUse, on `Bash` *and* `Read|Edit|Write`) blocks:
+**secret-scan.sh** (PreToolUse, on `Bash` *and* `Read|Edit|Write|Grep|Glob`) blocks:
 - File paths that name credentials: `.env*`, `.npmrc`, `.netrc`, `.pgpass`,
   `.git-credentials`, `id_rsa`/`id_ed25519`, `credentials[.json]`, `*-token`,
   and `.pem`/`.p12`/`.pfx`/`.jks`/`.keystore`/`.asc`/`.gpg`
@@ -196,6 +203,12 @@ It does **not** block `npm install <pkg>`, `npm ci`, `npm run`, `npx`, or `npm a
 - Commands that read those paths **with any tool** — `sed`, `rg`, `grep`, `python`,
   and `node` are matched the same as `cat`, so rephrasing isn't a way around it
 - Token literals in a command line (GitHub, npm, AWS, `sk-`-style API keys)
+- A `Grep`/`Glob` aimed at a credential file, by `path` or by `glob` pattern
+
+One honest limit: it can stop a search that *names* a credential file, but not a
+broad content search that happens to surface one — `Grep` for `API_KEY` across a
+repo will still return whatever is in an untracked `.env`. Searching is not made
+safe by this hook.
 
 It deliberately allows `.env.example` and `*.template`/`*.sample`/`*.dist`, source
 files that merely *contain* the word (`src/auth/credentials.ts`), and searching for

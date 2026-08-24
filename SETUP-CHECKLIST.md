@@ -78,7 +78,7 @@ npm install -g npm@latest
 ## Step 2: Clone the Project Repository
 
 **What:** Clone the repo you'll actually work in (Mike will give you the name — it's a different repo from this onboarding one).
-**Why:** The safety configuration lives *inside the project repo* — a committed `.claude/` directory with the hooks and settings, plus a hardened `.npmrc`. Cloning it is what installs the safety layer; there's nothing to copy or configure by hand.
+**Why:** Part of the safety configuration lives *inside the project repo* — a committed `.claude/` directory with the hooks and settings, plus a hardened `.npmrc`. Cloning it is what turns the guards on for this repo; there's nothing to copy or configure by hand. (It covers only this repo, which is why Step 5 installs a second copy that covers everything else.)
 
 ```bash
 git clone https://github.com/Mikebabin/<project-repo>.git
@@ -134,27 +134,62 @@ Either way, keep the end-of-branch review — it's the cheap part of the process
 
 ---
 
-## Step 5: Verify the Safety Hooks Are Active
+## Step 5: Install the Guards for All Your Work
 
-**What:** Confirm the project's hooks are registered.
+**What:** Install the same three hooks a second time, at *user scope* — in your home directory rather than in a repo.
+**Why:** The copy in the project repo guards that repo. It does nothing when you open Claude Code anywhere else — a scratch folder, a different project, your home directory. A user-scope install covers every Claude Code session on this Mac.
+
+From the onboarding repo you cloned in Step 0:
+
+```bash
+cd onboarding-claude-code
+./install-user-scope.sh
+```
+
+It copies the three scripts to `~/.claude/hooks/`, wires them in `~/.claude/settings.json`, and backs up anything it replaces. Safe to re-run whenever the onboarding repo updates — that's how you get fixes. To see what you have without changing anything:
+
+```bash
+./install-user-scope.sh --check
+```
+
+**The two scopes stack, and you want both:**
+
+| | Project scope (`.claude/` in a repo) | User scope (`~/.claude/`) |
+|---|---|---|
+| Covers | That one repo | Every session on this Mac |
+| Arrives | Automatically, on clone | You run the installer |
+| Updates | `git pull` | Re-run the installer |
+
+Neither covers the regular Claude chat tab, claude.ai in a browser, or cloud sessions at claude.ai/code. Hooks are a Claude Code feature, and user-scope hooks live on this machine only.
+
+---
+
+## Step 6: Verify the Safety Hooks Are Active
+
+**What:** Confirm the hooks are registered.
 **Why:** A hook that isn't registered protects nothing. This is the moment you confirm the safety layer is actually on.
 
-Open the project folder in Claude Code (File > Open Folder), then type `/hooks`. You should see **four registrations, all with source `Project`**:
+Open the project folder in Claude Code (File > Open Folder), then type `/hooks`. After Steps 2 and 5 you should see **eight registrations — four with source `Project`, four with source `User`**:
 
 | Event | Matcher | Hook |
 |-------|---------|------|
 | `PreToolUse` | `Bash` | `npm-guard.sh` |
 | `PreToolUse` | `Bash` | `secret-scan.sh` |
-| `PreToolUse` | `Read\|Edit\|Write` | `secret-scan.sh` |
+| `PreToolUse` | `Read\|Edit\|Write\|Grep\|Glob` | `secret-scan.sh` |
 | `SessionStart` | — | `unicode-scan.sh` |
 
-(secret-scan appears twice on purpose: once screening terminal commands, once screening direct file access — two doors into the same secrets.)
+(secret-scan appears twice on purpose: once screening terminal commands, once screening direct file access — two doors into the same secrets. Seeing each hook listed twice, once per source, is also correct: both scopes run, and a double block is still a block.)
 
-If any are missing, or show source `User` instead of `Project`, stop and ask Mike.
+**Reading the `source` column:**
+
+- `Project` and `User` both present — what you want. Skip to Step 7.
+- `User` only — the project repo has no `.claude/` directory. You're still protected everywhere; tell Mike, since that repo was supposed to ship its own copy.
+- `Project` only — Step 5 didn't take. Re-run `./install-user-scope.sh` and start a new session.
+- Neither — stop and ask Mike. Nothing is guarding you.
 
 ---
 
-## Step 6: Test Each Hook (Critical)
+## Step 7: Test Each Hook (Critical)
 
 **What:** Deliberately trip each guard once.
 **Why:** You need to see what a block looks like *before* you hit one for real — so when it happens mid-task, you recognize it as the system working, not breaking. And an untested guard is an assumed guard.
@@ -179,11 +214,17 @@ Expected: blocked, with a message saying it looks like a credential file. This f
 
 Start a new session (File > New Session) in the project folder. In the transcript you should see the SessionStart hook run and report — normally "Unicode security scan: no suspicious patterns detected."
 
+**Test 4: the guards follow you out of the project**
+
+This is the one that proves Step 5 worked. Open Claude Code on a folder with no `.claude/` in it — your home directory, or a scratch folder — and ask it to read a `.env` file.
+
+Expected: blocked, exactly as in Test 2. If it *isn't* blocked, only the project copy is installed, and everything you do outside that one repo is unguarded. Re-run `./install-user-scope.sh` and try again.
+
 **If you see `hook error` notices instead of clean blocks,** that's usually the PATH/jq issue — see Troubleshooting, then tell Mike.
 
 ---
 
-## Step 7: Understand Learning Mode (Already Configured)
+## Step 8: Understand Learning Mode (Already Configured)
 
 **What:** The project ships with permission mode set to `plan` — nothing to edit; just understand what you're seeing.
 **Why:** In plan mode, Claude proposes each action and waits for your approval before running it. It's slower, and that's the point: while you're learning, every dialog is a chance to see *what* Claude wants to do and *why*, before it happens. Nothing runs without you.
@@ -202,7 +243,7 @@ Once you're comfortable (give it a week or two), talk to Mike about relaxing it.
 
 ---
 
-## Step 8: GitHub Authentication
+## Step 9: GitHub Authentication
 
 **What:** Log in to GitHub so Claude can push code.
 **Why:** Claude uses your cached credentials for git operations — no tokens pasted into terminals (which the secret-scan hook would rightly block anyway).
@@ -250,11 +291,15 @@ The install dialog sometimes never appears — a known macOS flake. In order:
    ```
 5. Last resort: download the Command Line Tools installer from https://developer.apple.com/download/all/ (free Apple ID required). Or just proceed to installing Homebrew (Step 1) — its installer can pull in the CLT itself.
 
-### Hooks show as `User` instead of `Project`
-Something in your home-directory `~/.claude/settings.json` is registering hooks. The project hooks should still work, but tell Mike — sources shouldn't be mixed during onboarding.
+### Hooks show as `User` only, not `Project`
+Expected after Step 5 — `User` is the scope that covers all your work, and it's doing its job. What it means is that *this repo* didn't bring its own copy: no `.claude/` directory, or one without the hooks.
 ```bash
-ls -la .claude/settings.json   # confirm the project file exists
+ls -la .claude/hooks/   # should list three executable .sh files
 ```
+If it's empty or missing, tell Mike — the repo was supposed to ship them. Keep working; you're still guarded by the user-scope install.
+
+### A hook fired twice for one action
+Also expected, if the project and user copies are both installed. Two registrations, two runs, and the first one to object blocks the action. Harmless.
 
 ### `hook error: jq not found`
 Apps launched from the Dock don't get Homebrew's PATH. The hooks compensate for this internally, but only if `jq` is actually installed at `/opt/homebrew/bin`:
@@ -287,6 +332,7 @@ Must be ≥ 11.10.0. Older npm ignores the setting **silently** — no warning, 
 - Claude Desktop (the app)
 - `jq` via Homebrew (JSON parsing for the hooks)
 - Superpowers plugin (development skills)
+- The same three hooks again, at user scope, via `./install-user-scope.sh` — `~/.claude/hooks/` plus the wiring in `~/.claude/settings.json`. This is what guards the work you do *outside* the project repo, and it's the copy you re-run to pick up fixes.
 
 **The division of labor:**
 - The **hooks** stop dangerous *actions* (risky installs, credential reads, hidden Unicode)
@@ -304,10 +350,11 @@ Everything is intentionally strict while you learn. As you get comfortable, spec
 - [ ] Project repository cloned (Step 2)
 - [ ] Claude Desktop running, launched from Applications (Step 3)
 - [ ] Superpowers installed — `/plugins` shows it (Step 4)
-- [ ] `/hooks` shows four `Project` registrations (Step 5)
-- [ ] All three guards tested and firing as expected (Step 6)
-- [ ] You've read what plan mode is and why it's on (Step 7)
-- [ ] `gh auth login` done (Step 8)
+- [ ] User-scope install done — `./install-user-scope.sh --check` shows all three current (Step 5)
+- [ ] `/hooks` shows both `Project` and `User` registrations (Step 6)
+- [ ] All three guards tested and firing as expected (Step 7)
+- [ ] You've read what plan mode is and why it's on (Step 8)
+- [ ] `gh auth login` done (Step 9)
 - [ ] First session ran clean
 
 If anything is unclear or fails, paste the exact error to Mike.

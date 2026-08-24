@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # secret-scan.sh — Claude Code PreToolUse hook (register on BOTH matchers):
 #   matcher "Bash":            scans commands for token literals and credential-file access
-#   matcher "Read|Edit|Write": scans file paths for credential/secret files
+#   matcher "Read|Edit|Write|Grep|Glob": scans file paths for credential/secret files
 # One script handles both by checking which field is present in the input.
 # Exit 2 => blocked; Exit 0 => allowed.
 #
@@ -20,18 +20,28 @@ INPUT="$(cat)"
 
 # A parser failure falls back to the raw payload rather than exiting non-zero:
 # a "hook error" is worse than either a block or an allow.
+#
+# Three path-ish fields, because three tools name files differently:
+#   file_path — Read, Edit, Write
+#   path      — Grep, Glob (the directory or file being searched)
+#   glob      — Grep, Glob (the pattern being matched)
+FIELDS=""
 if command -v jq >/dev/null 2>&1; then
   CMD="$(printf '%s' "$INPUT" | jq -r '.tool_input.command // ""' 2>/dev/null || printf '%s' "$INPUT")"
-  FILE_PATH="$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // ""' 2>/dev/null || printf '')"
+  FIELDS="$(printf '%s' "$INPUT" | jq -r '[.tool_input.file_path // "", .tool_input.path // "", .tool_input.glob // ""] | join("\u001f")' 2>/dev/null || printf '')"
 elif command -v node >/dev/null 2>&1; then
   CMD="$(printf '%s' "$INPUT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write((JSON.parse(s).tool_input||{}).command||"")}catch(e){process.stdout.write("")}})')"
-  FILE_PATH="$(printf '%s' "$INPUT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write((JSON.parse(s).tool_input||{}).file_path||"")}catch(e){process.stdout.write("")}})')"
+  FIELDS="$(printf '%s' "$INPUT" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const t=(JSON.parse(s).tool_input||{});process.stdout.write([t.file_path||"",t.path||"",t.glob||""].join("\u001f"))}catch(e){process.stdout.write("")}})')"
 else
   # No JSON parser: scan the whole payload rather than nothing. Coarse, but it
   # still catches credential paths and token literals in the raw input.
   CMD="$INPUT"
-  FILE_PATH=""
 fi
+
+IFS="$(printf '\037')" read -r FILE_PATH SEARCH_PATH SEARCH_GLOB <<EOF
+$FIELDS
+EOF
+FILE_PATH="${FILE_PATH:-}"; SEARCH_PATH="${SEARCH_PATH:-}"; SEARCH_GLOB="${SEARCH_GLOB:-}"
 
 block() {
   echo "[secret-scan] BLOCKED: $1" >&2
@@ -47,16 +57,32 @@ SECRET_PATH_RE="$SECRET_PATH_RE"'|(^|/)[A-Za-z0-9_-]*credentials(\.(json|yaml|ym
 SECRET_PATH_RE="$SECRET_PATH_RE"'|(^|/)([A-Za-z0-9._-]*[-_.])?tokens?$'
 SECRET_PATH_RE="$SECRET_PATH_RE"'|\.(pem|p12|pfx|jks|keystore|asc|gpg)$'
 
-# ---- File-tool guard (Read/Edit/Write): block credential/secret file paths ----
-if [ -n "$FILE_PATH" ]; then
-  # Expand ~ for matching
-  FILE_PATH="${FILE_PATH/#\~/$HOME}"
-  case "$FILE_PATH" in
+# ---- File-tool guard (Read/Edit/Write/Grep/Glob): block credential paths ----
+check_path() {
+  [ -n "$1" ] || return 0
+  local p="${1/#\~/$HOME}"
+  case "$p" in
     # Conventional stand-ins hold no secrets — .env.example is meant to be read.
+    *.example|*.sample|*.template|*.dist) return 0 ;;
+  esac
+  if printf '%s' "$p" | grep -Eq "$SECRET_PATH_RE"; then
+    block "'$1' looks like a credential/secret file. If access is genuinely needed, ask Mike — don't work around this."
+  fi
+}
+
+check_path "$FILE_PATH"
+check_path "$SEARCH_PATH"
+
+# A glob is a pattern, not a path, so it's matched loosely: anything explicitly
+# reaching for credential files is deliberate. Note this guards a Grep that
+# NAMES a credential file; it can't stop a broad content search that happens to
+# surface one. Don't treat searching as safe just because this hook is here.
+if [ -n "$SEARCH_GLOB" ]; then
+  case "$SEARCH_GLOB" in
     *.example|*.sample|*.template|*.dist) ;;
     *)
-      if printf '%s' "$FILE_PATH" | grep -Eq "$SECRET_PATH_RE"; then
-        block "'$FILE_PATH' looks like a credential/secret file. If access is genuinely needed, ask Mike — don't work around this."
+      if printf '%s' "$SEARCH_GLOB" | grep -Eq '\.env|\.npmrc|\.netrc|\.pgpass|id_rsa|id_ed25519|credentials|\.(pem|p12|pfx|jks|keystore|asc|gpg)'; then
+        block "the glob '$SEARCH_GLOB' targets credential files."
       fi
       ;;
   esac

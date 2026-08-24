@@ -145,6 +145,16 @@ t secret-scan.sh ALLOW file_path '/p/lib/tokenizer.js'                        "t
 t secret-scan.sh ALLOW file_path '/p/README.md'                               "readme"
 t secret-scan.sh ALLOW file_path '/p/tests/fixtures/credentials.ts'           "test fixture source"
 
+echo "=== secret-scan (Grep/Glob): the file tools aren't the only readers ==="
+t secret-scan.sh BLOCK path      '/p/.env'                                    "Grep pointed straight at .env"
+t secret-scan.sh BLOCK path      '/Users/x/.ssh/id_rsa'                       "Grep pointed at an ssh key"
+t secret-scan.sh BLOCK glob      '**/.env*'                                   "glob reaching for .env"
+t secret-scan.sh BLOCK glob      '**/*.pem'                                   "glob reaching for keys"
+t secret-scan.sh ALLOW path      '/p/src'                                     "Grep over a source dir"
+t secret-scan.sh ALLOW path      '/p/docs/api_token_setup.md'                 "Grep over a doc about tokens"
+t secret-scan.sh ALLOW glob      '**/*.ts'                                    "ordinary glob"
+t secret-scan.sh ALLOW glob      '**/.env.example'                            "glob for the template"
+
 echo "=== prose that names an interpreter must not disable the sanitizing ==="
 # Found the hard way: a commit message describing the guards tripped them,
 # because "bash -c" in the body switched off heredoc stripping.

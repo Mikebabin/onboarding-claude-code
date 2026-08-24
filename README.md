@@ -29,6 +29,19 @@ You don't have to remember any rules. The guards are automatic, they're committe
 
 **The one rule:** if a guard blocks something, it shows a reason. If the reason doesn't make sense, **ask Mike — don't disable the guard or work around it.** The guards are strict on purpose, and there's a sanctioned path for almost every legitimate need.
 
+## Two places the guards can live
+
+The hooks get installed in one of two scopes, and they do different jobs:
+
+| | Project scope — `.claude/` committed in a repo | User scope — `~/.claude/` on your machine |
+|---|---|---|
+| Covers | That one repo | Every Claude Code session on that Mac |
+| Arrives | Automatically, when someone clones the repo | Each person runs `./install-user-scope.sh` |
+| Updates | `git pull` | Re-run the installer |
+| Good for | Guaranteeing a shared repo is guarded, for everyone, versioned with the code | Covering scratch folders, side projects, and repos that were never set up |
+
+They stack — both fire, and either one can block. **Most people want both**, and the checklist installs both. Project scope alone is the trap: it leaves every other directory on the machine unguarded, which is easy to mistake for "I'm protected" once you've seen a guard fire.
+
 ## Where the safety layer applies
 
 Claude Code runs in several places, and they all share the same configuration — so the guards travel with you:
@@ -40,7 +53,7 @@ Claude Code runs in several places, and they all share the same configuration �
 ## If you're the new collaborator: start here
 
 1. Work through **[SETUP-CHECKLIST.md](./SETUP-CHECKLIST.md)** top to bottom. Every step says what it does and why. Budget ~30–45 minutes.
-2. Then clone the **project repo** Mike gives you — the hooks are already committed there, so opening it in Claude Code activates everything automatically.
+2. Then clone the **project repo** Mike gives you — the hooks are already committed there, so opening it in Claude Code activates everything automatically. Don't skip Step 5 while you're at it: cloning guards *that repo*, and Step 5 is what guards everything else you do.
 3. Stuck? Paste the exact error message to Mike. Don't disable anything to get unstuck.
 
 ## What's in this repo
@@ -52,6 +65,7 @@ Claude Code runs in several places, and they all share the same configuration �
 | `claude-settings.json` | Template for a project's `.claude/settings.json` (hook wiring + plan-mode permissions) |
 | `npmrc.template` | Template for a project's `.npmrc` (npm install hardening) |
 | `CLAUDE.md.template` | Template for a project's `CLAUDE.md` — states the guard rules so Claude follows them instead of discovering them by getting blocked |
+| `install-user-scope.sh` | Installs the hooks into `~/.claude/` so they cover every session on the machine, not just one repo |
 | `tests/hook-tests.sh` | Test suite for the hooks — run it after editing one |
 | `docs/INTEGRATION.md` | For maintainers: how to add these hooks to a new project repo |
 
