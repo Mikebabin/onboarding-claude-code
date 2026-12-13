@@ -45,6 +45,26 @@ blocks. If it flags a file unexpectedly, stop and ask.
 **If a guard blocks something legitimate:** say so and stop. Don't disable the
 hook, don't rewrite the command to slip past it.
 
+## Testing and review policy
+
+This section overrides Superpowers skills wherever they conflict.
+
+- After a plan is committed, use executing-plans by default. Use
+  subagent-driven-development only when the plan has 8+ tasks or the request is
+  tagged `[heavy-review]`.
+- TDD is opt-in. Apply test-driven-development only to tasks tagged
+  `[tdd-strict]`, to bug fixes (failing reproduction first), and to crisp-spec
+  logic (parsers, calculations, state machines).
+- For all other tasks, plans list acceptance criteria per feature instead of
+  test-first steps; tests are written alongside or after the code.
+- Config, data, docs and generated files need no tests; verify by running or
+  loading them.
+- Run only the task's own tests per task. Run the full suite once, before the
+  final review, and once on the merged result.
+- Skip brainstorming and code review for single-file changes under ~30 lines
+  unless asked.
+- Keep verification-before-completion: no success claim without fresh evidence.
+
 ## Project specifics
 
 <!-- Replace this section. Keep it to what Claude can't infer from the code in a

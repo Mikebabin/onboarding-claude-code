@@ -127,10 +127,25 @@ This installs from Anthropic's official plugin marketplace (built in — no `/pl
 
 Superpowers includes two ways to execute an implementation plan, and they differ a lot in cost:
 
-- **Inline (default):** Claude executes the plan itself in one session, then runs a single code review at the end. Use this for small plans — up to ~4–5 tasks, tightly coupled changes, or work in one subsystem. One shared context means files are read once and cached; this is the token-efficient path, and current models (Opus/Fable) hold enough context to do it well.
-- **Subagent-driven development (SDD):** Claude dispatches a fresh implementer *and* reviewer agent per task, plus a final whole-branch review. Each agent re-reads everything from scratch, so a 6-task plan can spawn 15–20 fresh contexts. Reserve it for large plans (6+ independent tasks) or risky work where independent per-task review is the point.
+- **Inline (default):** Claude executes the plan itself in one session, then runs a single code review at the end. Use this for most plans — anything under ~8 tasks, tightly coupled changes, or work in one subsystem. One shared context means files are read once and cached; this is the token-efficient path, and current models (Opus/Fable) hold enough context to do it well.
+- **Subagent-driven development (SDD):** Claude dispatches a fresh implementer *and* reviewer agent per task, plus a final whole-branch review. Each agent re-reads everything from scratch, so a 6-task plan can spawn 15–20 fresh contexts. Reserve it for large plans (8+ independent tasks) or risky work where independent per-task review is the point — tag those requests `[heavy-review]`.
 
 Either way, keep the end-of-branch review — it's the cheap part of the process that catches most of what review catches.
+
+### How much testing to require
+
+Left alone, Superpowers treats test-driven development as mandatory for every change: a failing test first, even for a config edit or a data update, plus repeated full test-suite runs across a plan. Its skills say plainly that "too simple to test" is not an excuse, and the few exceptions (prototypes, generated code, config files) require Claude to ask you first.
+
+Your instructions outrank the plugin's skills, so the opt-out lives in `CLAUDE.md`. The template in this repo (`CLAUDE.md.template`) carries a **Testing and review policy** section that:
+
+- makes TDD opt-in — tasks you tag `[tdd-strict]`, bug fixes (failing reproduction first), and crisp-spec logic like parsers, calculations and state machines;
+- has plans list acceptance criteria instead of test-first steps for everything else, with tests written alongside or after the code;
+- exempts config, data, docs and generated files from tests (verify by running or loading them);
+- runs only a task's own tests per task, and the full suite once before the final review and once on the merged result;
+- skips brainstorming and code review for single-file changes under ~30 lines;
+- keeps one rule untouched: no "it works" claim without fresh evidence.
+
+Put the section in a project's `CLAUDE.md` to cover that project, or in `~/.claude/CLAUDE.md` to cover everything you do. Don't edit the plugin's own files — updates overwrite them.
 
 ---
 
