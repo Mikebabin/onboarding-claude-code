@@ -19,7 +19,7 @@ You don't have to remember any rules. The guards are automatic, they're committe
 | Three safety hooks | Scripts that screen Claude's actions | Blocks the most common ways an AI agent (or a malicious npm package) can do damage |
 | `.npmrc` hardening | npm config in the project repo | Stops packages from running arbitrary code at install time |
 | Plan-mode permissions | Claude asks before every action | While you're learning, you see and approve each step — nothing happens without you |
-| Superpowers plugin | Development skills for Claude | Teaches Claude structured workflows: TDD, debugging, code review |
+| Superpowers plugin | Development skills for Claude | Teaches Claude structured workflows: TDD, debugging, code review — the `CLAUDE.md` template sets how much of it applies |
 
 ## The three guards, and why they exist
 
