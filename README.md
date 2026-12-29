@@ -67,7 +67,18 @@ Claude Code runs in several places, and they all share the same configuration �
 | `CLAUDE.md.template` | Template for a project's `CLAUDE.md` — states the guard rules so Claude follows them instead of discovering them by getting blocked |
 | `install-user-scope.sh` | Installs the hooks into `~/.claude/` so they cover every session on the machine, not just one repo |
 | `tests/hook-tests.sh` | Test suite for the hooks — run it after editing one |
+| `docs/VERIFICATION.md` | How to make Claude prove its own work: a verification skill, a feature map, saved check scripts and hard checks |
+| `skills/verify/SKILL.md.template` | Template for a project's `.claude/skills/verify/SKILL.md` |
+| `scripts/drive.mjs` | Opens a page in headless Chrome and fails if it is broken — no dependencies |
+| `scripts/check_version.sh` | Example of a prose rule turned into a failing check |
+| `tests/verify-tests.sh` | Test suite for those two scripts |
 | `docs/INTEGRATION.md` | For maintainers: how to add these hooks to a new project repo |
+
+## Beyond safety: make Claude check its own work
+
+The guards stop Claude doing damage. They don't make its work correct. If you are the one who opens the app after every change to see whether it worked, you are the bottleneck, and you can't hand Claude a second task while you check the first.
+
+**[docs/VERIFICATION.md](./docs/VERIFICATION.md)** sets up the other half: a skill in each project that tells Claude how to run the app and read the result, a map of the app's features, check scripts that are saved instead of rewritten, and rules turned into checks that go red. The `CLAUDE.md` template's policy section tells Claude to use them.
 
 ## For maintainers: setting up a new project
 

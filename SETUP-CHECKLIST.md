@@ -144,6 +144,11 @@ Your instructions outrank the plugin's skills, so the opt-out lives in `CLAUDE.m
 - runs only a task's own tests per task, and the full suite once before the final review and once on the merged result;
 - skips brainstorming and code review for single-file changes under ~30 lines;
 - keeps one rule untouched: no "it works" claim without fresh evidence.
+- has Claude follow the project's verification skill, if there is one, before saying a change works;
+- asks for one fresh reviewer agent before a multi-file change is merged;
+- turns a correction made twice into a failing check instead of another written rule.
+
+The last three are about not being the person who checks everything by hand. [docs/VERIFICATION.md](./docs/VERIFICATION.md) explains the idea and how to set up a verification skill in a project; it's worth doing once you're comfortable with the basics.
 
 Put the section in a project's `CLAUDE.md` to cover that project, or in `~/.claude/CLAUDE.md` to cover everything you do. Don't edit the plugin's own files — updates overwrite them.
 

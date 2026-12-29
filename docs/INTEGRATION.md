@@ -118,6 +118,21 @@ anything in it is paid for on every turn.
 
 ---
 
+## Step 5b (optional, recommended): Add a Verification Skill
+
+The hooks keep Claude from doing damage; a verification skill makes it prove its work
+before it says "done". See [VERIFICATION.md](./VERIFICATION.md). Short version:
+
+```bash
+mkdir -p <project>/.claude/skills/verify <project>/scripts
+cp skills/verify/SKILL.md.template <project>/.claude/skills/verify/SKILL.md
+cp scripts/drive.mjs scripts/check_version.sh <project>/scripts/
+```
+
+Then have Claude fill in the skill for the project, and read the feature map yourself.
+
+---
+
 ## Step 6: Commit and Push
 
 ```bash

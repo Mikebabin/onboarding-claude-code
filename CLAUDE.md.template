@@ -64,6 +64,14 @@ This section overrides Superpowers skills wherever they conflict.
 - Skip brainstorming and code review for single-file changes under ~30 lines
   unless asked.
 - Keep verification-before-completion: no success claim without fresh evidence.
+- If the project has a verification skill (`.claude/skills/verify*/SKILL.md`),
+  follow it before saying a change works, and extend its scripts instead of
+  writing throwaway ones.
+- Before merging a multi-file change, run one fresh reviewer agent on the branch
+  (give it the diff, not your conclusion). Fix what it finds that matters, then
+  ask to merge.
+- When the same correction is made twice, propose a failing test, lint rule or
+  CI check for it instead of a new prose rule.
 
 ## Project specifics
 
@@ -73,4 +81,6 @@ This section overrides Superpowers skills wherever they conflict.
 - Build: `TODO`
 - Test: `TODO`
 - Lint: `TODO`
+- Verify: `.claude/skills/verify/SKILL.md` (see the onboarding repo's
+  `docs/VERIFICATION.md`; delete this line until the skill exists)
 - Branch: `main`. PRs via `gh pr create`. Commit or push only when asked.
