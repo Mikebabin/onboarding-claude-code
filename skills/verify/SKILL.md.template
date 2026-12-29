@@ -1,0 +1,63 @@
+---
+name: verify
+description: Use after any change to <PROJECT>, and after every deploy, before saying it works. Runs the app for real and reads the result, so the human does not have to find out by hand.
+---
+
+<!-- Copied from the onboarding repo to <project>/.claude/skills/verify/SKILL.md.
+     Replace every <PLACEHOLDER>, delete the sections that do not apply, and keep it under
+     about 90 lines. See docs/VERIFICATION.md in the onboarding repo for how to fill it in. -->
+
+# Verify <PROJECT>
+
+The human should never be the one who finds out whether a change works. Run these and report
+what they printed. Say plainly which steps you did not run.
+
+## 1. Before merging: run it for real
+
+```sh
+<TEST COMMAND> && <LINT COMMAND>
+scripts/check_version.sh                       # delete if the project has no such rule
+<COMMAND THAT STARTS THE APP LOCALLY ON A SCRATCH DATA DIRECTORY> &
+node scripts/drive.mjs --url http://localhost:<PORT>/ --size 390x844 --out <scratch>/shots
+node scripts/drive.mjs --url http://localhost:<PORT>/ --size 1280x800 --dark --out <scratch>/shots
+```
+
+- `drive.mjs` exits 1 on a page error, a console error, a failed request or a page wider than
+  the screen. Look at the screenshots it saved; a page with no errors can still look wrong.
+- A new feature gets its own check: write `async (page) => {...}` in a scratch file and pass
+  `--steps`. If the check is worth repeating, save it under `scripts/steps/`.
+- A local run must not call outside services: <HOW TO RUN OFFLINE: FIXTURES, A FLAG, AN ENV VAR>.
+- Stop the server you started.
+
+## 2. After a push: the deploy
+
+<HOW TO CONFIRM THE DEPLOY FINISHED AND WHICH COMMIT IS LIVE: A COMMAND, NOT A DASHBOARD.>
+
+## 3. The live site, read-only
+
+```sh
+<COMMAND THAT READS THE LIVE SITE AND SUMMARISES IT>
+```
+
+- Only read. Never send a request that changes, refreshes, uploads or deletes anything on the
+  live site unless the human asks for that action in this conversation.
+- If the site is behind a sign-in, use `curl -n`: it reads the human's netrc file by itself.
+  Never open, print or edit that file; an HTTP 401 is theirs to fix.
+- <WHAT A CHANGE NEEDS BEFORE IT IS PROVEN LIVE, E.G. "THE NEXT SCHEDULED RUN". UNTIL THEN SAY
+  "deployed, not yet proven", NOT "works".>
+
+## What only a person can check
+
+<THE THINGS NO SCRIPT CAN JUDGE HERE: HOW IT FEELS ON A REAL PHONE, HARDWARE, TASTE. ASK FOR
+THESE SPECIFICALLY INSTEAD OF "CAN YOU TEST IT?".>
+
+## Feature map
+
+How to reach each thing, for the scripts and for vague reports ("the sidebar is broken").
+
+| Feature | Where | Handles |
+|---|---|---|
+| <FEATURE AS A USER WOULD NAME IT> | <SCREEN, TAB OR COMMAND> | <ELEMENT IDS, SELECTORS, ENDPOINTS> |
+
+Keep this table true: a change that adds, moves or renames something here updates the row in
+the same commit.
