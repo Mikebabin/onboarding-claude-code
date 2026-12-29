@@ -116,7 +116,9 @@ try {
     log.title = await js("document.title");
     log.textLength = await js("document.body ? document.body.innerText.trim().length : 0");
     if (!log.textLength) problems.push("the page is empty");
-    const over = await js("document.documentElement.scrollWidth - window.innerWidth");
+    // Measured against the asked-for width: a phone browser zooms out to fit a wide page,
+    // which makes window.innerWidth grow with it.
+    const over = await js(`Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - ${width}`);
     if (over > 1) problems.push(`the page is ${over}px wider than the screen`);
     await page.shot("page");
     if (stepsFile) {
